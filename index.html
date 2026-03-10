@@ -177,7 +177,7 @@ select.field-input option{background:var(--bg3);}
     <div style="margin-bottom:16px;display:flex;align-items:center;gap:10px;background:var(--bg2);border:1px solid rgba(201,168,76,.2);padding:12px 14px;">
       <div style="font-size:.72rem;color:var(--gold);letter-spacing:.1em;white-space:nowrap;">🔑 GEMINI API KEY</div>
       <input type="password" id="gemini-api-key" placeholder="AIzaSy..." class="field-input" style="flex:1;margin:0;font-family:monospace;font-size:.8rem;"/>
-      <div style="font-size:.65rem;color:var(--text2);white-space:nowrap;"><a href="https://aistudio.google.com/apikey" target="_blank" style="color:var(--blue2);">Google AI Studio</a>で無料取得</div>
+      <div style="font-size:.65rem;color:var(--text2);white-space:nowrap;"><a href="https://aistudio.google.com/apikey" target="_blank" style="color:var(--blue2);">Google AI Studio</a>で無料取得 / gemini-2.5-flash-lite使用</div>
     </div>
     <div class="setup-grid" id="setup-grid"></div>
     <div style="text-align:center;margin-top:20px;">
@@ -288,10 +288,25 @@ const RANK_BASE = {
 };
 function calcInitHP(r){ return (RANK_BASE[r]||50)*2; }
 // Gemini API (Google AI Studio - 無料)
-const GEMINI_MODEL = 'gemini-2.0-flash';
+// gemini-2.5-flash-lite: 無料枠 15RPM / 1000RPD（最もレート制限が緩い）
+const GEMINI_MODEL = 'gemini-2.5-flash-lite-preview-06-17';
 const GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
 function getGeminiKey(){ return (document.getElementById('gemini-api-key')?.value||'').trim(); }
 function getGeminiUrl(){ return `${GEMINI_BASE_URL}/${GEMINI_MODEL}:generateContent`; }
+
+// レート制限対策: リクエスト間隔を管理
+let _lastApiCall = 0;
+const API_MIN_INTERVAL_MS = 5000; // 最低5秒間隔 (15RPM制限 → 4秒に1回が安全)
+async function throttledFetch(url, options){
+  const now = Date.now();
+  const wait = Math.max(0, _lastApiCall + API_MIN_INTERVAL_MS - now);
+  if(wait > 0){
+    addSystemLog(`⏳ レート制限対策: ${(wait/1000).toFixed(1)}秒待機中…`);
+    await new Promise(r => setTimeout(r, wait));
+  }
+  _lastApiCall = Date.now();
+  return fetch(url, options);
+}
 
 // =====================================================
 // STATE
@@ -509,9 +524,9 @@ async function callAPI(system, userMsg, maxTokens=1000){
     }
   };
 
-  for(let attempt = 1; attempt <= 3; attempt++){
+  for(let attempt = 1; attempt <= 5; attempt++){
     try{
-      const resp = await fetch(getGeminiUrl(), {
+      const resp = await throttledFetch(getGeminiUrl(), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -530,7 +545,16 @@ async function callAPI(system, userMsg, maxTokens=1000){
         if(resp.status === 400) reason += ` 不正なリクエスト: ${errMsg}`;
         else if(resp.status === 401 || resp.status === 403) reason += ` APIキー無効: ${errMsg} → Google AI Studioでキーを確認してください`;
         else if(resp.status === 404) reason += ` モデル不明: ${errMsg}`;
-        else if(resp.status === 429) reason += ` レート制限超過 → しばらく待ってから再試行してください`;
+        else if(resp.status === 429){
+          // Retry-After ヘッダーがあれば尊重する
+          const retryAfter = parseInt(resp.headers.get('Retry-After')||'0');
+          const waitSec = retryAfter > 0 ? retryAfter : 15;
+          reason += ` レート制限超過 (${errStatus}) — ${waitSec}秒待機してリトライします`;
+          addSystemLog(`⚠ ${reason}`);
+          await new Promise(r => setTimeout(r, waitSec * 1000));
+          _lastApiCall = Date.now(); // インターバルリセット
+          continue; // retryカウントを消費せずに再試行
+        }
         else if(resp.status === 500) reason += ` サーバーエラー: ${errMsg}`;
         else if(resp.status === 503) reason += ` サービス利用不可: ${errMsg}`;
         else reason += ` ${errStatus} ${errMsg}`;
@@ -550,31 +574,31 @@ async function callAPI(system, userMsg, maxTokens=1000){
           'SPII': '機密情報検出'
         };
         const reason = reasonMap[finishReason] || `停止理由: ${finishReason}`;
-        if(attempt < 3){
-          addSystemLog(`⚠ Gemini応答停止（${reason}）。再実行中… (${attempt}/3)`);
+        if(attempt < 5){
+          addSystemLog(`⚠ Gemini応答停止（${reason}）。再実行中… (${attempt}/5)`);
           await new Promise(r => setTimeout(r, 800));
           continue;
         }
-        addSystemLog(`❌ Gemini応答停止（${reason}）— 3回失敗・中止`);
+        addSystemLog(`❌ Gemini応答停止（${reason}）— 5回失敗・中止`);
         return null;
       }
 
       const text = candidate?.content?.parts?.map(p => p.text || '').join('') || '';
       if(text.trim()) return text;
 
-      if(attempt < 3){
-        addSystemLog(`⚠ 応答が空でした（finishReason: ${finishReason||'不明'}）。再実行中… (${attempt}/3)`);
+      if(attempt < 5){
+        addSystemLog(`⚠ 応答が空でした（finishReason: ${finishReason||'不明'}）。再実行中… (${attempt}/5)`);
       } else {
-        addSystemLog(`❌ 応答が空のまま3回失敗 — 中止`);
+        addSystemLog(`❌ 応答が空のまま5回失敗 — 中止`);
       }
 
     } catch(e){
       const msg = e.message || String(e);
-      if(attempt < 3){
-        addSystemLog(`⚠ APIエラー (試行${attempt}/3): ${msg}`);
+      if(attempt < 5){
+        addSystemLog(`⚠ APIエラー (試行${attempt}/5): ${msg}`);
         await new Promise(r => setTimeout(r, 1000 * attempt));
       } else {
-        addSystemLog(`❌ APIエラー（3回失敗・中止）: ${msg}`);
+        addSystemLog(`❌ APIエラー（5回失敗・中止）: ${msg}`);
       }
     }
   }
