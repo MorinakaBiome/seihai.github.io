@@ -1,0 +1,1259 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>聖杯戦争 GM システム</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700;900&family=Crimson+Text:ital,wght@0,400;0,600;1,400&family=Noto+Serif+JP:wght@300;400;700&display=swap');
+:root{
+  --bg:#0a0608;--bg2:#100d10;--bg3:#1a1520;
+  --gold:#c9a84c;--gold2:#e8cc7a;
+  --crimson:#8b1a1a;--crimson2:#c0392b;
+  --silver:#a0a0b0;--text:#e8e0d0;--text2:#b0a890;
+  --blue:#5577cc;--blue2:#8899ee;
+  --green:#3a7a3a;--green2:#7ae87a;
+  --glow:rgba(201,168,76,.3);
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:'Noto Serif JP','Crimson Text',serif;min-height:100vh;overflow-x:hidden;}
+body::before{content:'';position:fixed;inset:0;background:
+  radial-gradient(ellipse at 20% 20%,rgba(139,26,26,.08) 0%,transparent 60%),
+  radial-gradient(ellipse at 80% 80%,rgba(201,168,76,.05) 0%,transparent 60%),
+  repeating-linear-gradient(0deg,transparent,transparent 80px,rgba(201,168,76,.015) 80px,rgba(201,168,76,.015) 81px),
+  repeating-linear-gradient(90deg,transparent,transparent 80px,rgba(201,168,76,.015) 80px,rgba(201,168,76,.015) 81px);
+  pointer-events:none;z-index:0;}
+.wrap{max-width:1500px;margin:0 auto;padding:20px;position:relative;z-index:1;}
+.header{text-align:center;padding:36px 20px 24px;}
+.header::after{content:'';display:block;width:80%;height:1px;background:linear-gradient(90deg,transparent,var(--gold),transparent);margin:16px auto 0;}
+.header-sub{font-family:'Crimson Text',serif;font-style:italic;color:var(--gold);letter-spacing:.4em;font-size:.85rem;text-transform:uppercase;margin-bottom:6px;}
+.header h1{font-family:'Cinzel Decorative',serif;font-size:clamp(1.3rem,4vw,2.5rem);color:var(--gold2);text-shadow:0 0 40px var(--glow);letter-spacing:.08em;line-height:1.3;}
+.tabs{display:flex;gap:2px;margin:24px 0 16px;border-bottom:1px solid rgba(201,168,76,.2);flex-wrap:wrap;}
+.tab{padding:9px 16px;cursor:pointer;font-family:'Crimson Text',serif;font-size:.9rem;color:var(--text2);border:1px solid transparent;border-bottom:none;background:transparent;transition:all .2s;letter-spacing:.05em;}
+.tab:hover{color:var(--gold);}
+.tab.active{color:var(--gold2);border-color:rgba(201,168,76,.3);background:rgba(201,168,76,.05);margin-bottom:-1px;}
+.panel{display:none;}.panel.active{display:block;}
+.section-title{font-family:'Cinzel Decorative',serif;font-size:.85rem;color:var(--gold);letter-spacing:.1em;margin-bottom:12px;padding-bottom:5px;border-bottom:1px solid rgba(201,168,76,.2);}
+.divider-line{border:none;border-top:1px solid rgba(201,168,76,.15);margin:10px 0;}
+.btn{padding:7px 14px;cursor:pointer;font-family:'Crimson Text',serif;font-size:.88rem;border:1px solid;transition:all .2s;letter-spacing:.05em;background:transparent;}
+.btn:disabled{opacity:.4;cursor:not-allowed;}
+.btn-gold{border-color:var(--gold);color:var(--gold);}
+.btn-gold:hover:not(:disabled){background:var(--gold);color:var(--bg);}
+.btn-crimson{border-color:var(--crimson2);color:var(--crimson2);}
+.btn-crimson:hover:not(:disabled){background:var(--crimson2);color:var(--text);}
+.btn-blue{border-color:var(--blue);color:var(--blue2);}
+.btn-blue:hover:not(:disabled){background:var(--blue);color:var(--text);}
+.btn-silver{border-color:rgba(160,160,176,.5);color:var(--silver);}
+.btn-silver:hover:not(:disabled){background:rgba(160,160,176,.15);}
+.btn-green{border-color:var(--green);color:var(--green2);}
+.btn-green:hover:not(:disabled){background:var(--green);color:var(--text);}
+.btn-sm{padding:4px 9px;font-size:.75rem;}
+.btn-full{width:100%;margin-top:8px;}
+.field-group{margin-bottom:9px;}
+.field-label{font-size:.68rem;color:var(--gold);letter-spacing:.1em;text-transform:uppercase;margin-bottom:3px;font-family:'Crimson Text',serif;}
+.field-input{width:100%;background:var(--bg3);border:1px solid rgba(201,168,76,.15);color:var(--text);padding:6px 10px;font-family:'Noto Serif JP',serif;font-size:.82rem;outline:none;transition:border-color .2s;resize:vertical;}
+.field-input:focus{border-color:rgba(201,168,76,.5);}
+.field-input::placeholder{color:rgba(160,160,176,.3);}
+select.field-input option{background:var(--bg3);}
+.setup-top-bar{display:flex;gap:8px;align-items:center;margin-bottom:16px;flex-wrap:wrap;}
+.setup-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:14px;margin-bottom:24px;}
+.master-card{border:1px solid rgba(201,168,76,.2);background:var(--bg2);padding:16px;transition:border-color .2s;}
+.master-card:hover{border-color:rgba(201,168,76,.4);}
+.card-header{display:flex;align-items:center;gap:10px;margin-bottom:12px;}
+.class-badge{font-family:'Cinzel Decorative',serif;font-size:.58rem;color:var(--bg);background:var(--gold);padding:3px 8px;letter-spacing:.05em;}
+.dice-box{background:var(--bg3);border:1px solid rgba(201,168,76,.2);padding:10px;margin-bottom:8px;}
+.dice-result{font-family:'Cinzel Decorative',serif;font-size:1.5rem;color:var(--gold2);text-align:center;text-shadow:0 0 14px var(--glow);min-height:1.8rem;line-height:1;}
+.dice-detail{font-size:.7rem;color:var(--text2);text-align:center;margin-top:3px;font-family:'Crimson Text',serif;}
+.dice-penalty{font-size:.7rem;color:var(--crimson2);text-align:center;margin-top:2px;font-family:'Crimson Text',serif;}
+.dice-row{display:flex;gap:6px;margin-top:8px;}
+.dice-row .btn{flex:1;}
+.stat-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;}
+.stat-cell{text-align:center;}
+.stat-lbl{font-size:.58rem;color:var(--text2);letter-spacing:.04em;margin-bottom:2px;}
+.hp-preview{font-size:.72rem;color:rgba(201,168,76,.7);text-align:center;margin-top:5px;font-family:'Crimson Text',serif;font-style:italic;}
+/* BATTLE */
+.battle-layout{display:grid;grid-template-columns:1fr 380px;gap:18px;}
+.turn-header{border:1px solid rgba(201,168,76,.3);background:var(--bg2);padding:14px 18px;margin-bottom:14px;display:flex;align-items:center;gap:18px;flex-wrap:wrap;}
+.turn-number{font-family:'Cinzel Decorative',serif;font-size:1.7rem;color:var(--gold2);text-shadow:0 0 20px var(--glow);line-height:1;}
+.turn-label{font-size:.68rem;color:var(--text2);letter-spacing:.1em;}
+.turn-phase{font-family:'Cinzel Decorative',serif;font-size:.85rem;padding:4px 12px;border:1px solid;margin-left:4px;}
+.turn-phase.morning{border-color:rgba(255,220,100,.4);color:rgba(255,220,100,.9);}
+.turn-phase.night{border-color:rgba(100,120,200,.4);color:rgba(150,170,255,.9);}
+.current-actor{border:1px solid rgba(201,168,76,.4);background:linear-gradient(135deg,var(--bg2),var(--bg3));padding:14px;margin-bottom:12px;position:relative;overflow:hidden;}
+.current-actor::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--gold),transparent);}
+.actor-label{font-size:.68rem;color:var(--gold);letter-spacing:.15em;text-transform:uppercase;margin-bottom:6px;}
+.actor-name{font-family:'Cinzel Decorative',serif;font-size:1rem;color:var(--gold2);}
+.actor-detail{font-family:'Crimson Text',serif;font-style:italic;color:var(--text2);font-size:.83rem;margin-top:3px;line-height:1.6;}
+.action-row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;}
+.action-row .btn{flex:1;min-width:80px;}
+.log-container{border:1px solid rgba(201,168,76,.15);background:var(--bg2);height:460px;overflow-y:auto;padding:14px;scroll-behavior:smooth;}
+.log-container::-webkit-scrollbar{width:4px;}
+.log-container::-webkit-scrollbar-track{background:var(--bg);}
+.log-container::-webkit-scrollbar-thumb{background:rgba(201,168,76,.3);}
+.log-entry{margin-bottom:14px;padding-bottom:14px;border-bottom:1px solid rgba(255,255,255,.05);animation:fadeIn .4s ease;}
+@keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+.log-badge{display:inline-block;font-family:'Cinzel Decorative',serif;font-size:.58rem;color:var(--bg);background:var(--gold);padding:2px 6px;margin-bottom:5px;}
+.log-phase-badge{display:inline-block;font-size:.58rem;padding:2px 6px;border:1px solid;margin-left:4px;vertical-align:middle;}
+.log-phase-badge.morning{border-color:rgba(255,220,100,.5);color:rgba(255,220,100,.9);}
+.log-phase-badge.night{border-color:rgba(100,120,200,.5);color:rgba(150,170,255,.9);}
+.log-actor-name{font-family:'Crimson Text',serif;font-size:.92rem;color:var(--gold2);margin-bottom:3px;font-weight:600;}
+.log-response{font-size:.88rem;color:var(--text);line-height:1.75;white-space:pre-wrap;}
+.log-talk{background:rgba(100,160,100,.06);border-left:3px solid rgba(100,200,100,.4);padding:8px 12px;margin:6px 0;font-size:.85rem;color:var(--text);line-height:1.7;white-space:pre-wrap;}
+.log-directive{background:rgba(85,119,204,.07);border:1px solid rgba(85,119,204,.3);padding:7px 12px;margin:6px 0;font-size:.8rem;color:rgba(160,190,255,.9);font-family:'Crimson Text',serif;}
+.log-battle{background:rgba(192,57,43,.07);border:1px solid rgba(192,57,43,.3);padding:8px 12px;margin:6px 0;font-size:.85rem;color:var(--text);line-height:1.7;white-space:pre-wrap;}
+.log-system{font-size:.72rem;color:var(--text2);font-style:italic;padding:4px 0;border-bottom:1px solid rgba(255,255,255,.03);}
+.side-panel{display:flex;flex-direction:column;gap:14px;}
+.side-box{border:1px solid rgba(201,168,76,.15);background:var(--bg2);padding:12px;}
+.side-title{font-family:'Crimson Text',serif;font-size:.68rem;color:var(--gold);letter-spacing:.1em;text-transform:uppercase;margin-bottom:9px;padding-bottom:5px;border-bottom:1px solid rgba(201,168,76,.15);}
+.mini-pair{display:flex;align-items:center;gap:7px;margin-bottom:7px;padding:5px 7px;cursor:pointer;transition:background .15s;}
+.mini-pair:hover{background:rgba(201,168,76,.05);}
+.mini-pair.active-turn{background:rgba(201,168,76,.08);border-left:2px solid var(--gold);}
+.mini-pair.elim{opacity:.3;}
+.mini-class{font-family:'Cinzel Decorative',serif;font-size:.5rem;background:rgba(201,168,76,.12);color:var(--gold);padding:2px 4px;min-width:52px;text-align:center;}
+.mini-names{flex:1;min-width:0;}
+.mini-master{font-size:.72rem;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.mini-servant{font-size:.65rem;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.mini-loc{font-size:.58rem;color:rgba(201,168,76,.6);}
+.mini-bars{width:44px;}
+.mini-bar-wrap{height:3px;background:rgba(255,255,255,.05);margin-bottom:2px;overflow:hidden;}
+.mini-bar.servant-bar{height:100%;background:var(--crimson2);transition:width .4s;}
+.mp-bar-wrap{height:3px;background:rgba(255,255,255,.05);overflow:hidden;}
+.mp-bar{height:100%;background:linear-gradient(90deg,#4466bb,#88aaff);transition:width .4s;}
+.map-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:3px;}
+.map-cell{border:1px solid rgba(201,168,76,.12);background:var(--bg3);padding:5px 4px;text-align:center;min-height:50px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;}
+.map-cell.has-pair{border-color:rgba(201,168,76,.35);}
+.map-cell.conflict{border-color:rgba(192,57,43,.7);background:rgba(192,57,43,.07);animation:pulse .9s infinite alternate;}
+@keyframes pulse{from{border-color:rgba(192,57,43,.4)}to{border-color:rgba(192,57,43,.95)}}
+.map-cell-name{font-size:.58rem;color:var(--text2);line-height:1.2;}
+.map-dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin:1px;}
+.adj-row{display:flex;gap:4px;align-items:center;margin-top:5px;flex-wrap:wrap;}
+.adj-row input{width:52px;background:var(--bg3);border:1px solid rgba(201,168,76,.2);color:var(--text);padding:3px 5px;font-size:.78rem;text-align:center;outline:none;}
+.stat-chip{display:inline-block;font-size:.63rem;border:1px solid rgba(201,168,76,.22);color:var(--text2);padding:2px 5px;margin:1px;}
+.stat-chip span{color:var(--gold);font-weight:bold;}
+.conflict-badge{background:rgba(192,57,43,.12);border:1px solid rgba(192,57,43,.4);color:#e88;padding:8px 12px;font-size:.8rem;margin-bottom:10px;font-family:'Crimson Text',serif;line-height:1.6;}
+.rule-ref{background:var(--bg3);border-left:3px solid rgba(201,168,76,.4);padding:9px 13px;font-size:.78rem;color:var(--text2);margin:7px 0;line-height:1.7;}
+.spinner{display:inline-block;width:13px;height:13px;border:2px solid rgba(201,168,76,.2);border-top-color:var(--gold);border-radius:50%;animation:spin .8s linear infinite;vertical-align:middle;margin-right:5px;}
+@keyframes spin{to{transform:rotate(360deg)}}
+/* MODAL */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:200;display:flex;align-items:center;justify-content:center;animation:fadeIn .2s ease;}
+.modal{background:var(--bg2);border:1px solid rgba(201,168,76,.4);padding:26px;max-width:560px;width:94%;position:relative;max-height:90vh;overflow-y:auto;}
+.modal::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--gold),transparent);}
+.modal h2{font-family:'Cinzel Decorative',serif;color:var(--gold2);margin-bottom:10px;font-size:1.1rem;text-shadow:0 0 20px var(--glow);}
+.modal-textarea{width:100%;background:var(--bg3);border:1px solid rgba(201,168,76,.2);color:var(--text);padding:9px 12px;font-family:'Noto Serif JP',serif;font-size:.82rem;min-height:80px;outline:none;resize:vertical;margin-bottom:10px;}
+.modal-textarea:focus{border-color:rgba(201,168,76,.5);}
+.modal-btns{display:flex;gap:8px;flex-wrap:wrap;}
+.modal-btns .btn{flex:1;min-width:80px;}
+.winner-announce{text-align:center;padding:36px 20px;border:1px solid rgba(201,168,76,.4);background:var(--bg2);position:relative;overflow:hidden;}
+.winner-announce::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(201,168,76,.08),transparent 70%);pointer-events:none;}
+.winner-title{font-family:'Cinzel Decorative',serif;font-size:.75rem;color:var(--gold);letter-spacing:.2em;margin-bottom:10px;}
+.winner-name{font-family:'Cinzel Decorative',serif;font-size:1.8rem;color:var(--gold2);text-shadow:0 0 40px var(--glow);margin-bottom:7px;}
+.winner-servant{font-family:'Crimson Text',serif;font-style:italic;color:var(--text2);font-size:1rem;}
+@media(max-width:900px){.battle-layout{grid-template-columns:1fr}.setup-grid{grid-template-columns:1fr}.map-grid{grid-template-columns:repeat(4,1fr)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header">
+    <div class="header-sub">近江・京都 聖杯戦争 · GM System</div>
+    <h1>聖杯戦争<br>指揮官システム</h1>
+  </div>
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('setup')">⚙ セットアップ</button>
+    <button class="tab" onclick="switchTab('battle')">⚔ 戦争進行</button>
+    <button class="tab" onclick="switchTab('map')">🗺 マップ</button>
+    <button class="tab" onclick="switchTab('log')">📜 戦記</button>
+    <button class="tab" onclick="switchTab('rules')">📖 ルール</button>
+  </div>
+
+  <!-- SETUP -->
+  <div class="panel active" id="panel-setup">
+    <div class="setup-top-bar">
+      <div class="section-title" style="margin:0;border:none;padding:0;">マスター・サーヴァント登録</div>
+      <div style="flex:1;"></div>
+      <button class="btn btn-blue btn-sm" onclick="exportCSV()">📤 CSV出力</button>
+      <label class="btn btn-blue btn-sm" style="cursor:pointer;">📥 CSV読み込み<input type="file" accept=".csv" id="csv-input" style="display:none;" onchange="importCSV(event)"/></label>
+    </div>
+    <div style="margin-bottom:16px;display:flex;align-items:center;gap:10px;background:var(--bg2);border:1px solid rgba(201,168,76,.2);padding:12px 14px;">
+      <div style="font-size:.72rem;color:var(--gold);letter-spacing:.1em;white-space:nowrap;">🔑 GEMINI API KEY</div>
+      <input type="password" id="gemini-api-key" placeholder="AIzaSy..." class="field-input" style="flex:1;margin:0;font-family:monospace;font-size:.8rem;"/>
+      <div style="font-size:.65rem;color:var(--text2);white-space:nowrap;"><a href="https://aistudio.google.com/apikey" target="_blank" style="color:var(--blue2);">Google AI Studio</a>で無料取得</div>
+    </div>
+    <div class="setup-grid" id="setup-grid"></div>
+    <div style="text-align:center;margin-top:20px;">
+      <button class="btn btn-gold" onclick="startWar()" style="padding:11px 40px;font-size:1rem;letter-spacing:.1em;">⚔ 聖杯戦争を開始する</button>
+    </div>
+  </div>
+
+  <!-- BATTLE -->
+  <div class="panel" id="panel-battle">
+    <div class="turn-header">
+      <div>
+        <div class="turn-label">DAY / PHASE</div>
+        <div style="display:flex;align-items:baseline;gap:10px;">
+          <div class="turn-number" id="turn-display">1</div>
+          <div class="turn-phase morning" id="phase-display">朝</div>
+        </div>
+      </div>
+      <div style="flex:1;">
+        <div id="current-actor-mini" style="font-family:'Cinzel Decorative',serif;color:var(--gold2);font-size:.88rem;margin-bottom:3px;"></div>
+        <div style="font-size:.73rem;color:var(--text2);">生存: <span id="survivor-count" style="color:var(--gold);">7</span>/7 ペア</div>
+      </div>
+      <button class="btn btn-blue btn-sm" onclick="morningRecovery()">☀ 夜明け回復 (+10)</button>
+    </div>
+    <div id="conflict-alert" style="display:none;" class="conflict-badge"></div>
+    <div class="battle-layout">
+      <div>
+        <div class="current-actor">
+          <div class="actor-label">▸ 現在のアクター</div>
+          <div class="actor-name" id="actor-name-display">—</div>
+          <div class="actor-detail" id="actor-detail-display">—</div>
+        </div>
+        <!-- Button rows -->
+        <div class="action-row">
+          <button class="btn btn-gold" id="btn-act" onclick="executeAction()">⚡ 行動させる</button>
+          <button class="btn btn-silver" onclick="openGMDirective()">📢 GM指示</button>
+          <button class="btn btn-green" onclick="openBattleJudge()">⚔ 戦闘判定</button>
+        </div>
+        <div class="action-row">
+          <button class="btn btn-silver" onclick="prevActor()">◀ 前のアクター</button>
+          <button class="btn btn-silver" onclick="nextActor()">▶ 次のアクター</button>
+          <button class="btn btn-blue" onclick="advancePhase()">次フェーズ ▶▶</button>
+        </div>
+        <div class="section-title" style="margin-top:8px;">戦況ログ</div>
+        <div class="log-container" id="log-container">
+          <div id="log-placeholder" class="log-system" style="text-align:center;padding:36px 0;font-style:italic;">聖杯戦争の幕が上がるのを待っている…</div>
+        </div>
+      </div>
+      <div class="side-panel">
+        <div class="side-box"><div class="side-title">全ペア状態</div><div id="mini-pairs-list"></div></div>
+        <div class="side-box"><div class="side-title">ステータス調整</div><div id="adj-content" style="font-size:.78rem;color:var(--text2);font-style:italic;">ペアをクリックして選択</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAP -->
+  <div class="panel" id="panel-map">
+    <div class="section-title">エリアマップ — 近江・京都・伊賀</div>
+    <div class="rule-ref">⚔ 同ターン同エリアに別陣営が滞在すると戦闘発生。戦闘中陣営が全体の過半数を超えた場合、全陣営に外見・特徴が開示される。</div>
+    <div class="map-grid" id="map-grid" style="margin-top:12px;"></div>
+    <div style="margin-top:14px;"><div class="side-title" style="margin-bottom:8px;">凡例</div><div id="map-legend" style="display:flex;flex-wrap:wrap;gap:8px;font-size:.72rem;"></div></div>
+  </div>
+
+  <!-- LOG -->
+  <div class="panel" id="panel-log">
+    <div class="section-title">完全戦記</div>
+    <div id="full-log" style="line-height:1.9;"></div>
+    <div id="winner-panel" style="display:none;margin-top:28px;"></div>
+  </div>
+
+  <!-- RULES -->
+  <div class="panel" id="panel-rules">
+    <div class="section-title">ゲームルール早見表</div>
+    <div id="rules-content"></div>
+  </div>
+</div>
+
+<!-- MODAL -->
+<div id="modal-overlay" class="modal-overlay" style="display:none;">
+  <div class="modal">
+    <h2 id="modal-title"></h2>
+    <div id="modal-body"></div>
+    <div class="modal-btns" id="modal-btns" style="margin-top:12px;">
+      <button class="btn btn-gold" onclick="closeModal()">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// =====================================================
+// CONSTANTS
+// =====================================================
+const SERVANT_CLASSES = ['セイバー','アーチャー','ランサー','ライダー','キャスター','アサシン','バーサーカー'];
+const STAT_RANKS = ['E','E+','D-','D','D+','C-','C','C+','B-','B','B+','A-','A','A+','EX'];
+const STAT_KEYS  = ['筋力','耐久','敏捷','魔力','幸運','宝具'];
+const AREAS = [
+  {id:1,name:'京都市'},{id:2,name:'比叡山'},{id:3,name:'大津市'},
+  {id:4,name:'雄琴温泉'},{id:5,name:'高島市'},{id:6,name:'長浜市'},
+  {id:7,name:'彦根市'},{id:8,name:'米原市'},{id:10,name:'矢橋帰帆島'},
+  {id:11,name:'近江八幡'},{id:12,name:'東近江市'},{id:13,name:'草津市'},
+  {id:14,name:'守山市'},{id:15,name:'日野町'},{id:16,name:'甲賀市'},
+  {id:17,name:'伊賀市'},{id:18,name:'沖の白石'}
+];
+const PAIR_COLORS = ['#e8cc7a','#7abbe8','#e87a7a','#7ae87a','#c87ae8','#e8b07a','#7ae8d4'];
+const RANK_BASE = {
+  'E':20,'E+':25,'D-':35,'D':40,'D+':45,
+  'C-':47,'C':50,'C+':55,'B-':60,'B':65,'B+':70,
+  'A-':77,'A':80,'A+':85,'EX':90
+};
+function calcInitHP(r){ return (RANK_BASE[r]||50)*2; }
+// Gemini API (Google AI Studio - 無料)
+const GEMINI_MODEL = 'gemini-2.0-flash';
+const GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
+function getGeminiKey(){ return (document.getElementById('gemini-api-key')?.value||'').trim(); }
+function getGeminiUrl(){ return `${GEMINI_BASE_URL}/${GEMINI_MODEL}:generateContent`; }
+
+// =====================================================
+// STATE
+// =====================================================
+let G = {
+  pairs:[], day:1, phase:'朝',
+  currentIdx:0, log:[], started:false, selectedId:null
+};
+
+// =====================================================
+// DICE
+// =====================================================
+function rollDice(i){
+  const p=G.pairs[i];
+  if(!p._dice) p._dice={rolls:[],penalty:0};
+  const roll=Math.floor(Math.random()*6)+1;
+  p._dice.rolls.push(roll);
+  p._dice.penalty=p._dice.rolls.length-1;
+  const val=Math.max(1,roll+8-p._dice.penalty);
+  p.masterMP=val; p.maxMasterMP=val;
+  const dr=document.getElementById(`dr-${i}`);
+  const dd=document.getElementById(`dd-${i}`);
+  const dp=document.getElementById(`dp-${i}`);
+  if(dr) dr.textContent=val;
+  if(dd) dd.textContent=`1d6(${roll}) + 8 = ${roll+8}`;
+  if(dp) dp.textContent=p._dice.penalty>0?`振り直しペナルティ: -${p._dice.penalty}`:'（ペナルティなし）';
+}
+
+// =====================================================
+// SETUP INIT
+// =====================================================
+function initSetup(){
+  const grid=document.getElementById('setup-grid');
+  grid.innerHTML='';
+  for(let i=0;i<7;i++){
+    if(!G.pairs[i]) G.pairs[i]={id:i,masterMP:9,maxMasterMP:9,_dice:null};
+    const statOpts=STAT_RANKS.map(r=>`<option value="${r}"${r==='C'?' selected':''}>${r}</option>`).join('');
+    const card=document.createElement('div');
+    card.className='master-card';
+    card.innerHTML=`
+      <div class="card-header">
+        <span class="class-badge">${SERVANT_CLASSES[i]}</span>
+        <span style="font-family:'Crimson Text',serif;color:var(--text2);font-size:.85rem;">Pair ${i+1}</span>
+      </div>
+      <div class="field-group"><div class="field-label">マスター名</div><input class="field-input" id="m-name-${i}" placeholder="例：衛宮士郎"/></div>
+      <div class="field-group"><div class="field-label">マスター背景（性格・目標・経歴）</div><textarea class="field-input" id="m-bg-${i}" rows="2" placeholder="性格、目標、経歴など…"></textarea></div>
+      <div class="field-group"><div class="field-label">令呪残数（最大3）</div><input class="field-input" id="m-cmd-${i}" type="number" value="3" min="0" max="3" style="width:80px;"/></div>
+      <hr class="divider-line"/>
+      <div class="field-label" style="font-size:.72rem;color:var(--gold2);margin-bottom:8px;">— SERVANT —</div>
+      <div class="field-group"><div class="field-label">サーヴァント名（真名）</div><input class="field-input" id="s-name-${i}" placeholder="例：アルトリア・ペンドラゴン"/></div>
+      <div class="field-group"><div class="field-label">宝具・特性説明</div><textarea class="field-input" id="s-bg-${i}" rows="2" placeholder="宝具名、武器、戦闘スタイルなど…"></textarea></div>
+      <div class="field-group">
+        <div class="field-label">ステータス</div>
+        <div class="stat-grid">${STAT_KEYS.map(s=>`<div class="stat-cell"><div class="stat-lbl">${s}</div><select class="field-input" id="stat-${i}-${s}" style="padding:3px 1px;font-size:.68rem;" onchange="updateHPPreview(${i})">${statOpts}</select></div>`).join('')}</div>
+        <div class="hp-preview" id="hp-prev-${i}">初期HP: ${calcInitHP('C')}</div>
+      </div>
+      <div style="font-size:.7rem;color:var(--text2);font-style:italic;margin-top:6px;text-align:center;">※ 初期エリア・初期魔力はゲーム開始時にAIが自ら決定します</div>`;
+    grid.appendChild(card);
+  }
+}
+function updateHPPreview(i){
+  const r=document.getElementById(`stat-${i}-耐久`)?.value||'C';
+  const el=document.getElementById(`hp-prev-${i}`);
+  if(el) el.textContent=`初期HP（耐久${r}）: ${calcInitHP(r)}`;
+}
+
+// =====================================================
+// CSV EXPORT  (quote fields to handle commas/newlines)
+// =====================================================
+function csvQuote(v){
+  const s=String(v==null?'':v);
+  if(s.includes(',')||s.includes('"')||s.includes('\n')||s.includes('\r')){
+    return '"'+s.replace(/"/g,'""')+'"';
+  }
+  return s;
+}
+function exportCSV(){
+  const headers=['pair_index','master_name','master_bg','mp_initial','mp_max','command_spells',
+    'servant_name','servant_class','servant_bg',...STAT_KEYS];
+  const rows=[headers.map(csvQuote).join(',')];
+  for(let i=0;i<7;i++){
+    const mName=document.getElementById(`m-name-${i}`)?.value||'';
+    const mBg  =document.getElementById(`m-bg-${i}`)?.value||'';
+    const mp   =G.pairs[i]?.masterMP??9;
+    const mpMax=G.pairs[i]?.maxMasterMP??9;
+    const cmd  =document.getElementById(`m-cmd-${i}`)?.value??3;
+    const sName=document.getElementById(`s-name-${i}`)?.value||'';
+    const sCls =SERVANT_CLASSES[i];
+    const sBg  =document.getElementById(`s-bg-${i}`)?.value||'';
+    const stats=STAT_KEYS.map(s=>document.getElementById(`stat-${i}-${s}`)?.value||'C');
+    rows.push([i,mName,mBg,mp,mpMax,cmd,sName,sCls,sBg,...stats].map(csvQuote).join(','));
+  }
+  const bom='\uFEFF';
+  const blob=new Blob([bom+rows.join('\r\n')],{type:'text/csv;charset=utf-8;'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url;a.download='grail_war_data.csv';document.body.appendChild(a);a.click();
+  document.body.removeChild(a);URL.revokeObjectURL(url);
+}
+
+// =====================================================
+// CSV IMPORT  (proper quoted-field parser)
+// =====================================================
+function importCSV(event){
+  const file=event.target.files[0];if(!file)return;
+  if(typeof Papa==='undefined'){
+    showModal('エラー','PapaParseライブラリが読み込まれていません。ページを再読み込みしてください。');
+    event.target.value='';return;
+  }
+  Papa.parse(file,{
+    header:true,
+    skipEmptyLines:true,
+    encoding:'UTF-8',
+    complete:function(results){
+      try{
+        const rows=results.data;
+        if(!rows||rows.length===0){showModal('エラー','CSVにデータがありません。');return;}
+        let count=0;
+        rows.forEach(row=>{
+          const i=parseInt(row['pair_index']);
+          if(isNaN(i)||i<0||i>6) return;
+          const mName=(row['master_name']||'').trim();
+          const mBg  =(row['master_bg']||'').trim();
+          const mp   =parseInt(row['mp_initial'])||15;
+          const mpMax=parseInt(row['mp_max'])||mp;
+          const cmd  =parseInt(row['command_spells'])||3;
+          const sName=(row['servant_name']||'').trim();
+          const sBg  =(row['servant_bg']||'').trim();
+          const stats=STAT_KEYS.map(s=>(row[s]||'C').trim());
+          const set=(id,val)=>{const el=document.getElementById(id);if(el)el.value=val;};
+          set(`m-name-${i}`,mName);
+          set(`m-bg-${i}`,mBg);
+          set(`m-cmd-${i}`,cmd);
+          set(`s-name-${i}`,sName);
+          set(`s-bg-${i}`,sBg);
+          STAT_KEYS.forEach((s,si)=>set(`stat-${i}-${s}`,stats[si]));
+          // update dice display
+          G.pairs[i].masterMP=mp;G.pairs[i].maxMasterMP=mpMax;
+          G.pairs[i]._dice={rolls:[Math.max(1,mp-10)],penalty:0};
+          const dr=document.getElementById(`dr-${i}`);
+          if(dr){dr.textContent=mp;dr.style.fontSize='1.5rem';dr.style.color='var(--gold2)';}
+          const dd=document.getElementById(`dd-${i}`);if(dd)dd.textContent=`CSV読み込み: 魔力=${mp}`;
+          const dp=document.getElementById(`dp-${i}`);if(dp)dp.textContent='';
+          updateHPPreview(i);count++;
+        });
+        showModal('CSV読み込み完了',`${count}件のデータを読み込みました。\n\nゲーム開始時、AIが魔力を1d10+10で再決定します。`);
+      }catch(err){showModal('CSVエラー','読み込みに失敗しました：\n'+err.message);}
+    },
+    error:function(err){showModal('CSVエラー','ファイルの解析に失敗しました：\n'+err.message);}
+  });
+  event.target.value='';
+}
+
+// =====================================================
+// START WAR
+// =====================================================
+async function startWar(){
+  const key = getGeminiKey();
+  if(!key){ showModal('APIキー未入力','Gemini APIキーを入力してから開始してください。\n\nGoogle AI Studio（aistudio.google.com/apikey）で無料取得できます。'); return; }
+  const pairs=[];
+  for(let i=0;i<7;i++){
+    const stats={};
+    STAT_KEYS.forEach(s=>{stats[s]=document.getElementById(`stat-${i}-${s}`)?.value||'C';});
+    const initHP=calcInitHP(stats['耐久']);
+    pairs.push({
+      id:i,
+      masterName:document.getElementById(`m-name-${i}`)?.value.trim()||`マスター${i+1}`,
+      masterBG:document.getElementById(`m-bg-${i}`)?.value.trim()||'不明',
+      servantName:document.getElementById(`s-name-${i}`)?.value.trim()||`サーヴァント${i+1}`,
+      servantClass:SERVANT_CLASSES[i],
+      servantBG:document.getElementById(`s-bg-${i}`)?.value.trim()||'不明',
+      servantHP:initHP,maxServantHP:initHP,
+      masterMP:15,maxMasterMP:15, // 仮値、後でAIが上書き
+      commandSpells:parseInt(document.getElementById(`m-cmd-${i}`)?.value)||3,
+      stats,areaId:null,eliminated:false,identityRevealed:false
+    });
+  }
+  G.pairs=pairs;G.day=1;G.phase='朝';G.currentIdx=0;G.log=[];G.started=true;G.selectedId=null;
+  document.getElementById('log-container').innerHTML='<div id="log-placeholder" class="log-system" style="text-align:center;padding:36px 0;">聖杯戦争が開幕しようとしている……</div>';
+  switchTab('battle');renderBattle();
+  showModal('⚔ 聖杯戦争、開幕','7組のマスターとサーヴァントが集結した。\n各陣営が初期魔力を決定中——');
+
+  // Step 1: AIが初期魔力を決定
+  addSystemLog('━━━ PHASE 0: 初期魔力決定 ━━━');
+  await assignInitialMP();
+
+  // Step 2: AIが初期エリアを選択
+  addSystemLog('━━━ PHASE 1: 初期エリア選択 ━━━');
+  await assignStartingAreas();
+
+  // Step 3: 初期遭遇判定
+  addSystemLog('━━━ PHASE 2: 初期遭遇判定 ━━━');
+  await checkInitialEncounters();
+
+  addSystemLog('━━━ 1日目/朝 開始 ━━━');
+  renderBattle();renderMap();
+}
+
+// =====================================================
+// GEMINI API CALL with retry & detailed error reporting
+// =====================================================
+async function callAPI(system, userMsg, maxTokens=1000){
+  const key = getGeminiKey();
+  if(!key){
+    addSystemLog('⚠ Gemini APIキーが未入力です。セットアップ画面で入力してください。');
+    return null;
+  }
+
+  const body = {
+    system_instruction: { parts: [{ text: system }] },
+    contents: [{ role: 'user', parts: [{ text: userMsg }] }],
+    generationConfig: {
+      maxOutputTokens: maxTokens,
+      temperature: 1.0
+    }
+  };
+
+  for(let attempt = 1; attempt <= 3; attempt++){
+    try{
+      const resp = await fetch(getGeminiUrl(), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': key
+        },
+        body: JSON.stringify(body)
+      });
+
+      const data = await resp.json();
+
+      // HTTP エラー処理
+      if(!resp.ok){
+        let reason = `HTTP ${resp.status}`;
+        const errMsg = data?.error?.message || '';
+        const errStatus = data?.error?.status || '';
+        if(resp.status === 400) reason += ` 不正なリクエスト: ${errMsg}`;
+        else if(resp.status === 401 || resp.status === 403) reason += ` APIキー無効: ${errMsg} → Google AI Studioでキーを確認してください`;
+        else if(resp.status === 404) reason += ` モデル不明: ${errMsg}`;
+        else if(resp.status === 429) reason += ` レート制限超過 → しばらく待ってから再試行してください`;
+        else if(resp.status === 500) reason += ` サーバーエラー: ${errMsg}`;
+        else if(resp.status === 503) reason += ` サービス利用不可: ${errMsg}`;
+        else reason += ` ${errStatus} ${errMsg}`;
+        throw new Error(reason);
+      }
+
+      // finish_reason チェック
+      const candidate = data.candidates?.[0];
+      const finishReason = candidate?.finishReason;
+      if(finishReason && finishReason !== 'STOP' && finishReason !== 'MAX_TOKENS'){
+        const reasonMap = {
+          'SAFETY': 'セーフティフィルタにより停止',
+          'RECITATION': '著作権フィルタにより停止',
+          'OTHER': 'その他の理由で停止',
+          'BLOCKLIST': 'ブロックリストに一致',
+          'PROHIBITED_CONTENT': '禁止コンテンツ',
+          'SPII': '機密情報検出'
+        };
+        const reason = reasonMap[finishReason] || `停止理由: ${finishReason}`;
+        if(attempt < 3){
+          addSystemLog(`⚠ Gemini応答停止（${reason}）。再実行中… (${attempt}/3)`);
+          await new Promise(r => setTimeout(r, 800));
+          continue;
+        }
+        addSystemLog(`❌ Gemini応答停止（${reason}）— 3回失敗・中止`);
+        return null;
+      }
+
+      const text = candidate?.content?.parts?.map(p => p.text || '').join('') || '';
+      if(text.trim()) return text;
+
+      if(attempt < 3){
+        addSystemLog(`⚠ 応答が空でした（finishReason: ${finishReason||'不明'}）。再実行中… (${attempt}/3)`);
+      } else {
+        addSystemLog(`❌ 応答が空のまま3回失敗 — 中止`);
+      }
+
+    } catch(e){
+      const msg = e.message || String(e);
+      if(attempt < 3){
+        addSystemLog(`⚠ APIエラー (試行${attempt}/3): ${msg}`);
+        await new Promise(r => setTimeout(r, 1000 * attempt));
+      } else {
+        addSystemLog(`❌ APIエラー（3回失敗・中止）: ${msg}`);
+      }
+    }
+  }
+  return null;
+}
+
+// =====================================================
+// ASSIGN INITIAL MP (AI rolls 1d10+10, decides reroll)
+// =====================================================
+async function assignInitialMP(){
+  for(let i=0;i<G.pairs.length;i++){
+    const p=G.pairs[i];
+    let totalPenalty=0;
+    let finalVal=0;
+    let history=[];
+
+    // First roll (server-side dice, GM rolls, AI decides accept/reroll)
+    for(let round=0;round<5;round++){ // 最大5回まで振り直し可能
+      const roll=Math.floor(Math.random()*10)+1;
+      const base=roll+10;
+      const val=Math.max(1,base-totalPenalty);
+      history.push({round:round+1,roll,base,penalty:totalPenalty,val});
+
+      const sys=`あなたは聖杯戦争に参加する${p.servantClass}のマスター（${p.masterName}）です。
+【性格・背景】${p.masterBG}
+今から初期魔力を決定します。ルール: 1d10+10でロールし、振り直し1回ごとに-1のペナルティが累積します。`;
+      const histStr=history.map(h=>`第${h.round}回: 1d10(${h.roll})+10-ペナルティ${h.penalty}=${h.val}`).join('\n');
+      const decision = await callAPI(sys,
+        `【ダイス結果履歴】\n${histStr}\n\n今回の結果: ${val} (1d10=${roll}, ペナルティ=${totalPenalty})\n\nこの値を採用しますか？それとも振り直しますか？（振り直しで-1ペナルティ）\n性格を踏まえて判断し、「採用」か「振り直し」のどちらかで答えてください。理由も50字程度で。`,
+        200);
+
+      // nullまたはAPIエラー時は採用として扱う
+      const decisionText = decision || '採用';
+      const accept = !decisionText.includes('振り直し');
+      const dr=document.getElementById(`dr-${i}`);
+      const dd=document.getElementById(`dd-${i}`);
+      const dp=document.getElementById(`dp-${i}`);
+
+      if(accept || round>=4){
+        finalVal=val;
+        p.masterMP=finalVal; p.maxMasterMP=finalVal;
+        if(dr) dr.textContent=finalVal;
+        if(dd) dd.textContent=`1d10(${roll})+10 = ${base} / ペナルティ-${totalPenalty}`;
+        if(dp) dp.textContent=totalPenalty>0?`振り直し${totalPenalty}回 / ペナルティ-${totalPenalty}`:'（振り直しなし）';
+        addSystemLog(`🎲 ${p.masterName}（${p.servantClass}）初期魔力決定: ${finalVal} — ${decisionText.substring(0,40)}`);
+        break;
+      } else {
+        totalPenalty++;
+        if(dr) dr.textContent=`振り直し中…`;
+        if(dp) dp.textContent=`次回ペナルティ: -${totalPenalty}`;
+        addSystemLog(`🎲 ${p.masterName} 振り直し (ペナルティ累計-${totalPenalty}) — ${decisionText.substring(0,40)}`);
+      }
+    }
+    renderMiniPairs();
+  }
+}
+
+// =====================================================
+// CHECK INITIAL ENCOUNTERS after area assignment
+// =====================================================
+async function checkInitialEncounters(){
+  const byArea={};
+  G.pairs.forEach(p=>{
+    if(!byArea[p.areaId]) byArea[p.areaId]=[];
+    byArea[p.areaId].push(p);
+  });
+  const conflictGroups=Object.values(byArea).filter(g=>g.length>1);
+  if(!conflictGroups.length){
+    addSystemLog('📍 初期遭遇なし — 各陣営は別エリアからスタート');
+    return;
+  }
+  addSystemLog(`⚔ 初期遭遇発生! ${conflictGroups.length}箇所で陣営が重複`);
+  for(const group of conflictGroups){
+    const aName=AREAS.find(a=>a.id===group[0].areaId)?.name||'?';
+    addSystemLog(`━ ${aName}で遭遇: ${group.map(p=>`${p.masterName}(${p.servantClass})`).join(' × ')}`);
+    // Each pair in the encounter reacts
+    for(const p of group){
+      const others=group.filter(x=>x.id!==p.id);
+      const myArea=AREAS.find(a=>a.id===p.areaId)||{name:'?'};
+      const sStr=STAT_KEYS.map(s=>`${s}:${p.stats[s]}`).join('/');
+      const sys=buildActorSystem(p,myArea,sStr,
+        others.map(x=>`- ${x.servantClass} マスター:${x.masterName} (同エリアに存在!)`).join('\n'),
+        '（ゲーム開始直後）');
+      const reaction=await callAPI(sys,
+        `開幕直後、${aName}で${others.map(x=>x.servantClass).join('と')}と鉢合わせた。あなたはどう反応しますか？（100字程度）`);
+      if(!reaction){ addSystemLog(`⚠ ${p.masterName} の遭遇反応取得に失敗しました`); continue; }
+      const entry={
+        day:1,phase:'開幕',pairId:p.id,
+        actorName:`${p.masterName}×${p.servantName}`,
+        actorClass:p.servantClass,
+        type:'encounter',response:reaction,
+        timestamp:new Date().toLocaleTimeString('ja-JP')
+      };
+      G.log.push(entry);appendLogEntry(entry);
+    }
+  }
+  updateFullLog();
+  // If majority in combat, reveal identities
+  const inCombat=new Set(conflictGroups.flat().map(p=>p.id));
+  if(inCombat.size>G.pairs.length/2){
+    inCombat.forEach(id=>{
+      if(!G.pairs[id].identityRevealed){
+        G.pairs[id].identityRevealed=true;
+        addSystemLog(`📢 過半数遭遇 → ${G.pairs[id].servantName}（${G.pairs[id].servantClass}）の外見・特徴が全陣営に開示`);
+      }
+    });
+  }
+  renderBattle();renderMap();
+}
+async function assignStartingAreas(){
+  const areaList=AREAS.map(a=>a.name).join('、');
+  for(let i=0;i<G.pairs.length;i++){
+    const p=G.pairs[i];
+    const sys=`あなたは聖杯戦争に参加する${p.servantClass}のマスター（${p.masterName}）です。
+【性格・背景】${p.masterBG}
+他の参加クラス: ${G.pairs.filter((_,j)=>j!==i).map(x=>x.servantClass).join('、')}
+エリア一覧: ${areaList}
+あなたの性格と戦略に基づき、最適な開始エリアを1つ選んでください。
+返答は必ず「初期エリア=○○」の形式のみ。`;
+    const text = await callAPI(sys,'初期エリアを選んでください。',50);
+    if(!text){
+      p.areaId = AREAS[i%AREAS.length].id;
+      addSystemLog(`⚠ ${p.masterName} エリア選択失敗 → デフォルト: ${AREAS[i%AREAS.length].name}`);
+      renderMap(); continue;
+    }
+    const match=text.match(/初期エリア=([^\n\r]+)/);
+    const chosen=match?match[1].trim():'';
+    const found=AREAS.find(a=>chosen.includes(a.name));
+    p.areaId=found?found.id:AREAS[i%AREAS.length].id;
+    const aName=AREAS.find(a=>a.id===p.areaId)?.name||'?';
+    addSystemLog(`📍 ${p.masterName}（${p.servantClass}）が「${aName}」を選択`);
+    renderMap();
+  }
+  addSystemLog('━━━ 1日目/朝 開始 ━━━');
+}
+
+// =====================================================
+// BATTLE RENDER
+// =====================================================
+function alivePairs(){return G.pairs.filter(p=>!p.eliminated);}
+function currentPair(){const a=alivePairs();return a.length?a[G.currentIdx%a.length]:null;}
+
+function renderBattle(){
+  const pair=currentPair();if(!pair)return;
+  document.getElementById('turn-display').textContent=G.day;
+  const phEl=document.getElementById('phase-display');
+  phEl.textContent=G.phase;phEl.className='turn-phase '+(G.phase==='朝'?'morning':'night');
+  document.getElementById('survivor-count').textContent=alivePairs().length;
+  const area=AREAS.find(a=>a.id===pair.areaId)||{name:'未定'};
+  document.getElementById('current-actor-mini').textContent=`${pair.servantClass} — ${pair.masterName} × ${pair.servantName}`;
+  document.getElementById('actor-name-display').textContent=`${pair.masterName}  ×  ${pair.servantName}`;
+  const sStr=STAT_KEYS.map(s=>`${s}:${pair.stats[s]}`).join(' / ');
+  document.getElementById('actor-detail-display').innerHTML=
+    `[${pair.servantClass}]　エリア: ${area.name}<br>魔力: ${pair.masterMP}/${pair.maxMasterMP}　令呪: ${pair.commandSpells}　S-HP: ${pair.servantHP}/${pair.maxServantHP}<br><span style="font-size:.75rem;">${sStr}</span>`;
+  renderMiniPairs();checkConflicts();
+}
+
+function renderMiniPairs(){
+  const list=document.getElementById('mini-pairs-list');
+  const pair=currentPair();list.innerHTML='';
+  G.pairs.forEach(p=>{
+    const isActive=pair&&p.id===pair.id;
+    const div=document.createElement('div');
+    div.className=`mini-pair${p.eliminated?' elim':''}${isActive?' active-turn':''}`;
+    div.onclick=()=>selectPair(p.id);
+    const sPct=Math.max(0,Math.round(p.servantHP/p.maxServantHP*100));
+    const mpPct=Math.max(0,Math.round(p.masterMP/p.maxMasterMP*100));
+    const area=AREAS.find(a=>a.id===p.areaId)||{name:'?'};
+    div.innerHTML=`
+      <span class="mini-class">${p.servantClass}</span>
+      <div class="mini-names">
+        <div class="mini-master">${p.masterName}</div>
+        <div class="mini-servant">${p.identityRevealed?p.servantName:'???'}</div>
+        <div class="mini-loc">📍${area.name} ✦${p.commandSpells} ⚡${p.masterMP}</div>
+      </div>
+      <div class="mini-bars">
+        <div class="mini-bar-wrap"><div class="mini-bar servant-bar" style="width:${sPct}%"></div></div>
+        <div class="mp-bar-wrap"><div class="mp-bar" style="width:${mpPct}%"></div></div>
+      </div>`;
+    list.appendChild(div);
+  });
+}
+
+function checkConflicts(){
+  const alive=alivePairs();
+  const byArea={};
+  alive.forEach(p=>{if(!byArea[p.areaId])byArea[p.areaId]=[];byArea[p.areaId].push(p);});
+  const conflicts=Object.values(byArea).filter(g=>g.length>1);
+  const el=document.getElementById('conflict-alert');
+  if(conflicts.length){
+    el.innerHTML=conflicts.map(g=>{const aName=AREAS.find(a=>a.id===g[0].areaId)?.name||'?';return`⚔ ${aName}で交戦中: ${g.map(p=>`${p.servantClass}[${p.masterName}]`).join(' × ')}`;}).join('<br>');
+    el.style.display='block';
+    const inCombat=new Set(conflicts.flat().map(p=>p.id));
+    if(inCombat.size>alive.length/2){
+      inCombat.forEach(id=>{
+        if(!G.pairs[id].identityRevealed){
+          G.pairs[id].identityRevealed=true;
+          addSystemLog(`📢 過半数戦闘 → ${G.pairs[id].servantName}（${G.pairs[id].servantClass}）の外見・特徴が全陣営に開示`);
+        }
+      });
+    }
+  } else {el.style.display='none';}
+}
+
+// =====================================================
+// EXECUTE ACTION (with talk detection & retry)
+// =====================================================
+async function executeAction(){
+  const pair=currentPair();if(!pair)return;
+  const btn=document.getElementById('btn-act');
+  btn.disabled=true;btn.innerHTML='<span class="spinner"></span>行動判定中…';
+
+  const alive=alivePairs();
+  const myArea=AREAS.find(a=>a.id===pair.areaId)||{name:'?'};
+  const othersInfo=alive.filter(p=>p.id!==pair.id).map(p=>{
+    const area=AREAS.find(a=>a.id===p.areaId)||{name:'?'};
+    return `- ${p.servantClass} マスター:${p.masterName} エリア:${area.name} S-HP:${p.servantHP}/${p.maxServantHP}`;
+  }).join('\n');
+  const recentLogs=G.log.slice(-6).map(l=>`[${l.day}日目/${l.phase}] ${l.actorName}: ${l.response.substring(0,120)}…`).join('\n');
+  const sStr=STAT_KEYS.map(s=>`${s}:${pair.stats[s]}`).join(' / ');
+
+  const sys=buildActorSystem(pair,myArea,sStr,othersInfo,recentLogs);
+  const text=await callAPI(sys,`${G.day}日目/${G.phase}：行動をどうぞ`);
+
+  if(!text){
+    btn.disabled=false; btn.innerHTML='⚡ 行動させる';
+    addSystemLog(`❌ ${pair.masterName} の行動取得に失敗しました。ログを確認してください。`);
+    return;
+  }
+
+  // Auto-parse movement
+  autoParseMove(pair.id,text);
+
+  const entry={
+    day:G.day,phase:G.phase,pairId:pair.id,
+    actorName:`${pair.masterName}×${pair.servantName}`,
+    actorClass:pair.servantClass,
+    type:'action',response:text,
+    timestamp:new Date().toLocaleTimeString('ja-JP')
+  };
+  G.log.push(entry);
+  appendLogEntry(entry);
+  updateFullLog();
+
+  // If the action contains talking to another faction, trigger their response
+  await handleTalkChain(pair,text,alive);
+
+  btn.disabled=false;btn.innerHTML='⚡ 行動させる';
+}
+
+function buildActorSystem(pair,myArea,sStr,othersInfo,recentLogs){
+  return `あなたは聖杯戦争に参加しているマスターとサーヴァントのペアです。
+
+【キャラクター設定・性格】
+マスター名: ${pair.masterName}
+性格・背景: ${pair.masterBG}
+━ この背景に記載された性格・価値観・目標を常に反映して行動・発言してください。
+
+サーヴァント名: ${pair.servantName}（真名は他者に絶対秘匿）
+クラス: ${pair.servantClass}
+宝具・特性: ${pair.servantBG}
+ステータス: ${sStr}
+
+【現在の状況】
+エリア: ${myArea.name} / S-HP: ${pair.servantHP}/${pair.maxServantHP} / 魔力: ${pair.masterMP}/${pair.maxMasterMP} / 令呪: ${pair.commandSpells}
+
+【生存ペア一覧】
+${othersInfo||'（あなただけが生存）'}
+
+【直近ログ】
+${recentLogs||'（なし）'}
+
+【ゲームルール】
+- 1日は朝/夜の2フェーズ。1フェーズに1行動。
+- 行動宣言は「○日目/○の行動=○○エリアに移動」の形式で先頭に記載。
+- その後、性格を反映した簡潔なRP描写（100〜150字）を続けてよい。長文は不要。
+- エリア全17: 京都市/比叡山/大津市/雄琴温泉/高島市/長浜市/彦根市/米原市/矢橋帰帆島/近江八幡市/東近江市/草津市/守山市/日野町/甲賀市/伊賀市/沖の白石
+- 同エリアに別陣営がいると戦闘発生（交渉も可）。相手陣営に話しかける場合は「〜に呼びかける:「セリフ」」の形式で記載すると相手が返答する。
+- サーヴァントの真名は秘匿。相手の正体を推理するとよい。
+- 同盟には契約魔術・対価が必要。他者を容易に信用しない。
+- 魔力は朝に+10回復（上限まで）。令呪使用で魔力+15（上限超え可）。
+- アーチャーのみ別エリアで活動可（戦闘困難）。`;
+}
+
+// =====================================================
+// TALK CHAIN: if this pair talks to another, respond
+// =====================================================
+async function handleTalkChain(fromPair, text, alive){
+  // Detect "〇〇に呼びかける" or "〇〇への言葉" or "〇〇に話しかける"
+  for(const target of alive){
+    if(target.id===fromPair.id) continue;
+    const patterns=[
+      new RegExp(`${target.masterName}[にへ][呼話]`),
+      new RegExp(`${target.servantClass}[にへ][呼話]`),
+      new RegExp(`${target.masterName}[にへ]の言葉`),
+    ];
+    const matched=patterns.some(r=>r.test(text));
+    if(matched){
+      addSystemLog(`💬 ${target.masterName}（${target.servantClass}）が返答中…`);
+      const myAreaT=AREAS.find(a=>a.id===target.areaId)||{name:'?'};
+      const otherInfoT=alive.filter(p=>p.id!==target.id).map(p=>{
+        const area=AREAS.find(a=>a.id===p.areaId)||{name:'?'};
+        return `- ${p.servantClass} マスター:${p.masterName} エリア:${area.name} S-HP:${p.servantHP}/${p.maxServantHP}`;
+      }).join('\n');
+      const recentT=G.log.slice(-5).map(l=>`[${l.day}日目/${l.phase}] ${l.actorName}: ${l.response.substring(0,100)}…`).join('\n');
+      const sStrT=STAT_KEYS.map(s=>`${s}:${target.stats[s]}`).join(' / ');
+      const talkSys=buildActorSystem(target,myAreaT,sStrT,otherInfoT,recentT);
+      const reply=await callAPI(talkSys,
+        `${fromPair.masterName}（${fromPair.servantClass}）から呼びかけられた:\n"${text.substring(0,300)}"\n\nあなたはどう返答しますか？簡潔に（100字程度）応答してください。`);
+      if(!reply){ addSystemLog(`⚠ ${target.masterName} の返答取得に失敗しました`); break; }
+      const replyEntry={
+        day:G.day,phase:G.phase,pairId:target.id,
+        actorName:`${target.masterName}×${target.servantName}`,
+        actorClass:target.servantClass,
+        type:'talk',response:reply,
+        timestamp:new Date().toLocaleTimeString('ja-JP')
+      };
+      G.log.push(replyEntry);
+      appendLogEntry(replyEntry);
+      updateFullLog();
+      break; // only one talk chain per action
+    }
+  }
+}
+
+// =====================================================
+// AUTO PARSE MOVE
+// =====================================================
+function autoParseMove(pairId,text){
+  for(const area of AREAS){
+    if(text.includes(area.name)){
+      if(G.pairs[pairId].areaId!==area.id){
+        const prev=AREAS.find(a=>a.id===G.pairs[pairId].areaId)?.name||'?';
+        G.pairs[pairId].areaId=area.id;
+        addSystemLog(`📍 ${G.pairs[pairId].masterName}: ${prev} → ${area.name}`);
+        renderMap();checkConflicts();
+      }
+      break;
+    }
+  }
+}
+
+// =====================================================
+// GM DIRECTIVE MODAL (全体 or 特定陣営)
+// =====================================================
+function openGMDirective(){
+  const pairOpts='<option value="all">— 全陣営 —</option>'+
+    G.pairs.filter(p=>!p.eliminated).map(p=>`<option value="${p.id}">${p.masterName}（${p.servantClass}）</option>`).join('');
+  showModal('📢 GM指示',`
+    <div class="field-group">
+      <div class="field-label">対象</div>
+      <select class="field-input" id="dir-target">${pairOpts}</select>
+    </div>
+    <div class="field-group">
+      <div class="field-label">指示内容</div>
+      <textarea class="modal-textarea" id="dir-text" placeholder="例：北の森で聖遺物が発見された。次のターン内に確保せよ。"></textarea>
+    </div>`,
+    [{label:'📢 通達する',cls:'btn-gold',fn:'sendGMDirective()'},
+     {label:'キャンセル',cls:'btn-silver',fn:'closeModal()'}]);
+}
+
+async function sendGMDirective(){
+  const targetVal=document.getElementById('dir-target')?.value;
+  const msg=document.getElementById('dir-text')?.value.trim();
+  if(!msg){closeModal();return;}
+  closeModal();
+
+  if(targetVal==='all'){
+    // Global directive – show in log, prepend to next action context
+    G._lastDirective={target:'all',msg};
+    addDirectiveLog('全陣営',msg);
+  } else {
+    const id=parseInt(targetVal);
+    const p=G.pairs[id];
+    if(!p){return;}
+    G._lastDirective={target:id,msg};
+    addDirectiveLog(p.masterName,msg);
+    // Trigger that pair's response
+    addSystemLog(`${p.masterName}（${p.servantClass}）がGM指示に応答中…`);
+    const myArea=AREAS.find(a=>a.id===p.areaId)||{name:'?'};
+    const others=alivePairs().filter(x=>x.id!==p.id).map(x=>{const area=AREAS.find(a=>a.id===x.areaId)||{name:'?'};return`- ${x.servantClass} マスター:${x.masterName} エリア:${area.name}`;}).join('\n');
+    const recent=G.log.slice(-4).map(l=>`[${l.day}日目/${l.phase}] ${l.actorName}: ${l.response.substring(0,80)}…`).join('\n');
+    const sStr=STAT_KEYS.map(s=>`${s}:${p.stats[s]}`).join(' / ');
+    const sys=buildActorSystem(p,myArea,sStr,others,recent);
+    const resp=await callAPI(sys,`GMからの特別指示:\n"${msg}"\n\nこの指示を受けてあなたはどう行動・反応しますか？（100〜150字）`);
+    if(!resp){ addSystemLog(`⚠ ${p.masterName} のGM指示応答取得に失敗しました`); return; }
+    const entry={
+      day:G.day,phase:G.phase,pairId:p.id,
+      actorName:`${p.masterName}×${p.servantName}`,
+      actorClass:p.servantClass,
+      type:'directive_response',response:resp,
+      timestamp:new Date().toLocaleTimeString('ja-JP')
+    };
+    G.log.push(entry);appendLogEntry(entry);updateFullLog();
+  }
+}
+
+function addDirectiveLog(target,msg){
+  const c=document.getElementById('log-container');
+  const ph=document.getElementById('log-placeholder');if(ph)ph.remove();
+  const div=document.createElement('div');
+  div.innerHTML=`<div class="log-directive">📢 <strong>GM指示 → ${target}:</strong> ${msg}</div>`;
+  c.appendChild(div);c.scrollTop=c.scrollHeight;
+}
+
+// =====================================================
+// BATTLE JUDGE MODAL
+// =====================================================
+function openBattleJudge(){
+  const alive=alivePairs();
+  const pOpts=alive.map(p=>`<option value="${p.id}">${p.masterName}（${p.servantClass}）</option>`).join('');
+  showModal('⚔ 戦闘判定',`
+    <div style="font-size:.78rem;color:var(--text2);margin-bottom:10px;">GMが状況を入力し、判定AIが結果を出力します。</div>
+    <div class="field-group">
+      <div class="field-label">攻撃側</div>
+      <select class="field-input" id="battle-atk">${pOpts}</select>
+    </div>
+    <div class="field-group">
+      <div class="field-label">防御側</div>
+      <select class="field-input" id="battle-def">${pOpts}</select>
+    </div>
+    <div class="field-group">
+      <div class="field-label">戦闘状況・使用スキル/宝具</div>
+      <textarea class="modal-textarea" id="battle-situation" placeholder="例：セイバーがランサーに対し宝具「約束された勝利の剣」を発動。ランサーはスキル「戦闘続行」で対抗。"></textarea>
+    </div>`,
+    [{label:'⚔ 判定する',cls:'btn-gold',fn:'executeBattleJudge()'},
+     {label:'キャンセル',cls:'btn-silver',fn:'closeModal()'}]);
+}
+
+async function executeBattleJudge(){
+  const atkId=parseInt(document.getElementById('battle-atk')?.value);
+  const defId=parseInt(document.getElementById('battle-def')?.value);
+  const situation=document.getElementById('battle-situation')?.value.trim()||'';
+  if(atkId===defId){showModal('エラー','攻撃側と防御側が同じです。');return;}
+  closeModal();
+  const atk=G.pairs[atkId];const def=G.pairs[defId];
+  addSystemLog(`⚔ 戦闘判定中: ${atk.masterName}（${atk.servantClass}）vs ${def.masterName}（${def.servantClass}）`);
+  const atkStats=STAT_KEYS.map(s=>`${s}:${atk.stats[s]}`).join('/');
+  const defStats=STAT_KEYS.map(s=>`${s}:${def.stats[s]}`).join('/');
+  const sys=`あなたは聖杯戦争の戦闘判定AIです。以下のルールに基づき、GMとして公平かつ詳細な戦闘結果を出力してください。
+
+【判定ルール】
+- 判定値: E:20/E+:25/D:40/D+:45/C:50/C+:55/B:65/B+:70/A:80/A+:85/EX:90
+- AA（通常攻撃）ダメージ = 攻撃者の筋力判定値の10%
+- 回避判定基準値: 50 ± 敏捷補正（E:-20/D:-10/C:0/B:+10/A:+20/EX:+30）
+- スキル魔力消費: E:1/D-C:1/B:2/A:2/EX:3（+/-は±0.5）
+- 宝具魔力消費: E:1/D-C:3/B:5/A:10/EX:15
+- 双方の現在HPと魔力も考慮してください。
+
+【攻撃側: ${atk.masterName}（${atk.servantClass}）】
+宝具・特性: ${atk.servantBG}
+ステータス: ${atkStats}
+S-HP: ${atk.servantHP}/${atk.maxServantHP} / 魔力: ${atk.masterMP}/${atk.maxMasterMP}
+
+【防御側: ${def.masterName}（${def.servantClass}）】
+宝具・特性: ${def.servantBG}
+ステータス: ${defStats}
+S-HP: ${def.servantHP}/${def.maxServantHP} / 魔力: ${def.masterMP}/${def.maxMasterMP}
+
+出力形式:
+1. 戦闘描写（臨場感ある200字程度）
+2. 判定結果（ダメージ数値・回避成否・MP消費など）
+3. 推奨HP変更: 攻撃側S-HP変化=○ / 防御側S-HP変化=○`;
+
+  const result=await callAPI(sys,`【戦闘状況】${situation||'通常戦闘'}`);
+  if(!result){ addSystemLog(`❌ 戦闘判定の取得に失敗しました。ログを確認してください。`); return; }
+
+  const c=document.getElementById('log-container');
+  const ph=document.getElementById('log-placeholder');if(ph)ph.remove();
+  const div=document.createElement('div');div.className='log-entry';
+  div.innerHTML=`
+    <div><span class="log-badge">${G.day}日目</span><span class="log-phase-badge ${G.phase==='朝'?'morning':'night'}">${G.phase}</span></div>
+    <div class="log-actor-name" style="color:var(--crimson2);">⚔ 戦闘判定: ${atk.masterName}（${atk.servantClass}） vs ${def.masterName}（${def.servantClass}）</div>
+    <div class="log-battle">${result}</div>
+    <div style="font-size:.63rem;color:var(--text2);margin-top:3px;text-align:right;">${new Date().toLocaleTimeString('ja-JP')}</div>`;
+  c.appendChild(div);c.scrollTop=c.scrollHeight;
+  G.log.push({day:G.day,phase:G.phase,pairId:-1,actorName:'戦闘判定',actorClass:'',type:'battle',response:result,timestamp:new Date().toLocaleTimeString('ja-JP')});
+  updateFullLog();
+}
+
+// =====================================================
+// ACTOR NAVIGATION
+// =====================================================
+function prevActor(){const a=alivePairs();if(!a.length)return;G.currentIdx=(G.currentIdx-1+a.length)%a.length;renderBattle();}
+function nextActor(){const a=alivePairs();if(!a.length)return;G.currentIdx=(G.currentIdx+1)%a.length;renderBattle();}
+function advancePhase(){
+  if(G.phase==='朝'){G.phase='夜';}else{G.phase='朝';G.day++;}
+  G.currentIdx=0;
+  addSystemLog(`━━━ ${G.day}日目/${G.phase} 開始 ━━━`);
+  renderBattle();
+}
+function morningRecovery(){
+  if(G.phase!=='朝'){showModal('注意','夜明け回復は朝フェーズ開始時に行ってください。');return;}
+  alivePairs().forEach(p=>{
+    const prev=p.masterMP;p.masterMP=Math.min(p.maxMasterMP,p.masterMP+10);
+    const g=p.masterMP-prev;if(g>0) addSystemLog(`☀ ${p.masterName} 魔力+${g} → ${p.masterMP}/${p.maxMasterMP}`);
+  });
+  renderBattle();
+}
+
+// =====================================================
+// ADJUST PANEL
+// =====================================================
+function selectPair(id){
+  G.selectedId=id;const p=G.pairs[id];
+  const chips=STAT_KEYS.map(s=>`<span class="stat-chip">${s}:<span>${p.stats[s]}</span></span>`).join('');
+  const areaOpts=AREAS.map(a=>`<option value="${a.id}"${a.id===p.areaId?' selected':''}>${a.name}</option>`).join('');
+  document.getElementById('adj-content').innerHTML=`
+    <div style="font-size:.8rem;color:var(--gold2);margin-bottom:5px;">${p.masterName} × ${p.servantName}</div>
+    <div style="margin-bottom:8px;">${chips}</div>
+    <div class="field-label">サーヴァント HP (${p.servantHP}/${p.maxServantHP})</div>
+    <div class="adj-row">
+      <button class="btn btn-crimson btn-sm" onclick="adjSHP(${id},-50)">-50</button>
+      <button class="btn btn-crimson btn-sm" onclick="adjSHP(${id},-20)">-20</button>
+      <input type="number" id="inp-shp" value="${p.servantHP}" style="width:52px;background:var(--bg3);border:1px solid rgba(201,168,76,.2);color:var(--text);padding:3px;text-align:center;outline:none;"/>
+      <button class="btn btn-gold btn-sm" onclick="setValSHP(${id})">SET</button>
+      <button class="btn btn-gold btn-sm" onclick="adjSHP(${id},20)">+20</button>
+    </div>
+    <div class="field-label" style="margin-top:8px;">魔力 (${p.masterMP}/${p.maxMasterMP})</div>
+    <div class="adj-row">
+      <button class="btn btn-crimson btn-sm" onclick="adjMP(${id},-10)">-10</button>
+      <button class="btn btn-crimson btn-sm" onclick="adjMP(${id},-5)">-5</button>
+      <input type="number" id="inp-mp" value="${p.masterMP}" style="width:52px;background:var(--bg3);border:1px solid rgba(201,168,76,.2);color:var(--text);padding:3px;text-align:center;outline:none;"/>
+      <button class="btn btn-gold btn-sm" onclick="setValMP(${id})">SET</button>
+      <button class="btn btn-gold btn-sm" onclick="adjMP(${id},10)">+10</button>
+    </div>
+    <div class="field-label" style="margin-top:8px;">令呪 残数: ${p.commandSpells}/3</div>
+    <div style="display:flex;gap:6px;margin-top:4px;flex-wrap:wrap;">
+      <button class="btn btn-crimson btn-sm" onclick="adjCmd(${id},-1)">消費</button>
+      <button class="btn btn-gold btn-sm" onclick="adjCmd(${id},1)">回復</button>
+      <button class="btn btn-blue btn-sm" onclick="useCmd(${id})">✦ 令呪発動(+15魔力)</button>
+    </div>
+    <div class="field-label" style="margin-top:8px;">エリア移動</div>
+    <div style="display:flex;gap:6px;align-items:center;margin-top:4px;">
+      <select id="area-sel" style="flex:1;background:var(--bg3);border:1px solid rgba(201,168,76,.2);color:var(--text);padding:4px 6px;font-size:.78rem;outline:none;">${areaOpts}</select>
+      <button class="btn btn-gold btn-sm" onclick="moveArea(${id})">移動</button>
+    </div>
+    <div style="margin-top:8px;">
+      <button class="btn btn-sm ${p.identityRevealed?'btn-crimson':'btn-blue'}" onclick="toggleReveal(${id})">${p.identityRevealed?'🔓 身元公開中':'🔒 身元秘匿中'}</button>
+    </div>
+    <button class="btn btn-crimson btn-full btn-sm" style="margin-top:10px;" onclick="eliminatePair(${id})">☠ 脱落させる</button>`;
+}
+function adjSHP(id,d){const p=G.pairs[id];p.servantHP=Math.max(0,Math.min(p.maxServantHP,p.servantHP+d));chkElim(id);selectPair(id);renderBattle();renderMap();}
+function setValSHP(id){const p=G.pairs[id];const v=parseInt(document.getElementById('inp-shp').value)||0;p.servantHP=Math.max(0,Math.min(p.maxServantHP,v));chkElim(id);selectPair(id);renderBattle();renderMap();}
+function adjMP(id,d){const p=G.pairs[id];p.masterMP=Math.max(0,Math.min(p.maxMasterMP,p.masterMP+d));selectPair(id);renderBattle();}
+function setValMP(id){const p=G.pairs[id];const v=parseInt(document.getElementById('inp-mp').value)||0;p.masterMP=Math.max(0,Math.min(p.maxMasterMP,v));selectPair(id);renderBattle();}
+function adjCmd(id,d){const p=G.pairs[id];p.commandSpells=Math.max(0,Math.min(3,p.commandSpells+d));selectPair(id);renderBattle();}
+function useCmd(id){const p=G.pairs[id];if(p.commandSpells<=0){showModal('令呪不足','令呪が残っていません。');return;}p.commandSpells--;p.masterMP+=15;addSystemLog(`✦ ${p.masterName} 令呪発動！魔力+15 → ${p.masterMP} / 令呪残:${p.commandSpells}`);selectPair(id);renderBattle();}
+function moveArea(id){const sel=document.getElementById('area-sel');G.pairs[id].areaId=parseInt(sel.value);const aName=AREAS.find(a=>a.id===G.pairs[id].areaId)?.name||'?';addSystemLog(`📍 ${G.pairs[id].masterName}×${G.pairs[id].servantName} → ${aName}`);selectPair(id);renderBattle();renderMap();checkConflicts();}
+function toggleReveal(id){G.pairs[id].identityRevealed=!G.pairs[id].identityRevealed;selectPair(id);renderBattle();}
+function chkElim(id){const p=G.pairs[id];if(p.servantHP<=0&&!p.eliminated){p.eliminated=true;addSystemLog(`☠ ${p.masterName}×${p.servantName} 脱落（S-HP0）`);checkWinner();}}
+function eliminatePair(id){G.pairs[id].eliminated=true;addSystemLog(`☠ GM判定：${G.pairs[id].masterName}×${G.pairs[id].servantName} 脱落`);checkWinner();renderBattle();renderMap();}
+function checkWinner(){
+  const alive=alivePairs();
+  if(alive.length===1){const w=alive[0];showModal('⚔ 聖杯戦争、終結',`勝者：${w.masterName}×${w.servantName}\n[${w.servantClass}]\n\n聖杯は${w.masterName}の手に渡った——`);renderWinnerPanel(w);}
+  else if(alive.length===0){showModal('聖杯戦争、滅亡','全ての参加者が倒れた。聖杯は誰の手にも渡らない……');}
+}
+
+// =====================================================
+// MAP
+// =====================================================
+function renderMap(){
+  const grid=document.getElementById('map-grid');grid.innerHTML='';
+  AREAS.forEach(area=>{
+    const cell=document.createElement('div');cell.className='map-cell';
+    const here=G.pairs.filter(p=>!p.eliminated&&p.areaId===area.id);
+    if(here.length>1)cell.classList.add('conflict');else if(here.length>0)cell.classList.add('has-pair');
+    const dots=here.map(p=>{const color=PAIR_COLORS[p.id];const cur=p.id===currentPair()?.id;return`<span class="map-dot" style="background:${color};${cur?'box-shadow:0 0 5px '+color+';':''}" title="${p.masterName}×${p.servantName}"></span>`;}).join('');
+    cell.innerHTML=`<div class="map-cell-name">${area.name}</div>${dots}`;
+    grid.appendChild(cell);
+  });
+  const leg=document.getElementById('map-legend');
+  leg.innerHTML=G.pairs.map(p=>{const color=PAIR_COLORS[p.id];const area=AREAS.find(a=>a.id===p.areaId)||{name:'未定'};return`<span style="display:flex;align-items:center;gap:4px;${p.eliminated?'opacity:.3':''}"><span class="map-dot" style="background:${color};"></span><span style="color:${color};">${p.servantClass}</span><span style="color:var(--text2);">${p.masterName}@${area.name}</span></span>`;}).join('');
+}
+
+// =====================================================
+// LOG HELPERS
+// =====================================================
+function appendLogEntry(entry){
+  const c=document.getElementById('log-container');
+  const ph=document.getElementById('log-placeholder');if(ph)ph.remove();
+  const div=document.createElement('div');div.className='log-entry';
+  const isTalk=entry.type==='talk';
+  const isEncounter=entry.type==='encounter';
+  const responseClass=isTalk?'log-talk':isEncounter?'log-talk':'log-response';
+  const nameColor=isTalk||isEncounter?'color:var(--green2);':'';
+  div.innerHTML=`
+    <div><span class="log-badge">${entry.day}日目</span><span class="log-phase-badge ${entry.phase==='朝'?'morning':entry.phase==='開幕'?'morning':'night'}">${entry.phase}</span></div>
+    <div class="log-actor-name" style="${nameColor}">${isTalk||isEncounter?'💬 ':''}${entry.actorName} [${entry.actorClass}]</div>
+    <div class="${responseClass}">${entry.response}</div>
+    <div style="font-size:.63rem;color:var(--text2);margin-top:3px;text-align:right;">${entry.timestamp}</div>`;
+  c.appendChild(div);c.scrollTop=c.scrollHeight;
+  if(entry.type==='action'){
+    const a=alivePairs();if(a.length)G.currentIdx=(G.currentIdx+1)%a.length;
+    renderBattle();renderMap();
+  }
+}
+function addSystemLog(msg){
+  const c=document.getElementById('log-container');
+  const ph=document.getElementById('log-placeholder');if(ph)ph.remove();
+  const div=document.createElement('div');
+  div.innerHTML=`<div class="log-system">${msg}</div>`;
+  c.appendChild(div);c.scrollTop=c.scrollHeight;
+}
+function updateFullLog(){
+  document.getElementById('full-log').innerHTML=G.log.map(e=>{
+    const isBattle=e.type==='battle';const isTalk=e.type==='talk';
+    const nameColor=isBattle?'color:var(--crimson2);':isTalk?'color:var(--green2);':'';
+    const resClass=isBattle?'log-battle':isTalk?'log-talk':'log-response';
+    return`<div style="margin-bottom:22px;padding-bottom:22px;border-bottom:1px solid rgba(201,168,76,.1);">
+      <span class="log-badge">${e.day}日目</span><span class="log-phase-badge ${e.phase==='朝'?'morning':'night'}">${e.phase}</span>
+      <div class="log-actor-name" style="margin-top:5px;${nameColor}">${e.actorName}${e.actorClass?` [${e.actorClass}]`:''}</div>
+      <div class="${resClass}">${e.response}</div>
+    </div>`;
+  }).join('');
+}
+function renderWinnerPanel(w){
+  switchTab('log');
+  const p=document.getElementById('winner-panel');p.style.display='block';
+  p.innerHTML=`<div class="winner-announce"><div class="winner-title">VICTOR OF THE HOLY GRAIL WAR</div><div class="winner-name">${w.masterName}</div><div class="winner-servant">${w.servantClass} — ${w.servantName}</div></div>`;
+}
+
+// =====================================================
+// RULES
+// =====================================================
+function renderRules(){
+  document.getElementById('rules-content').innerHTML=`
+    <div class="rule-ref" style="margin-bottom:10px;"><strong style="color:var(--gold);">エリア（全17）</strong><br>京都市 / 比叡山 / 大津市 / 雄琴温泉 / 高島市 / 長浜市 / 彦根市 / 米原市 / 矢橋帰帆島 / 近江八幡市 / 東近江市 / 草津市 / 守山市 / 日野町 / 甲賀市 / 伊賀市 / 沖の白石</div>
+    <div class="rule-ref" style="margin-bottom:10px;"><strong style="color:var(--gold);">ターン構造</strong><br>1日 = 朝 + 夜の2フェーズ。1フェーズに1行動。行動形式:「○日目/朝の行動=○○エリアに移動」</div>
+    <div class="rule-ref" style="margin-bottom:10px;"><strong style="color:var(--gold);">会話チェーン</strong><br>行動中に「〇〇に呼びかける:「セリフ」」と記載すると、相手陣営が自動で返答します。</div>
+    <div class="rule-ref" style="margin-bottom:10px;"><strong style="color:var(--gold);">戦闘・開示</strong><br>同ターン・同エリアに別陣営→戦闘発生。戦闘中陣営が全体の過半数を超えると外見・特徴が全陣営に開示。</div>
+    <div class="rule-ref" style="margin-bottom:10px;"><strong style="color:var(--gold);">初期HP（サーヴァント）</strong><br>耐久ランクの判定値 × 2　例: C(50)→100 / B(65)→130 / A(80)→160</div>
+    <div class="rule-ref" style="margin-bottom:10px;"><strong style="color:var(--gold);">初期魔力（AIによる自動決定）</strong><br>ゲーム開始時にGMが1d10+10をロール。AIがキャラクターの性格に基づき採用か振り直しを判断。振り直し1回につき-1ペナルティ（最大5回）。夜明けに+10回復（上限まで）。</div>
+    <div class="rule-ref" style="margin-bottom:10px;"><strong style="color:var(--gold);">令呪</strong><br>最大3回。使用で魔力+15（上限超え可）。ワープ・攻撃強化にも使用可。</div>
+    <div class="rule-ref" style="margin-bottom:10px;"><strong style="color:var(--gold);">魔力消費（スキル/宝具）</strong><br>E:1/1 ｜ D・C:1/3 ｜ B:2/5 ｜ A:2/10 ｜ EX:3/15　（+/-は±0.5）</div>
+    <div class="rule-ref" style="margin-bottom:10px;"><strong style="color:var(--gold);">判定値・AA・回避</strong><br>E:20/D:40/C:50/B:65/A:80/EX:90（+5/-5）<br>AAダメージ=筋力判定値の10%　回避基準値:50±敏捷補正（E:-20/D:-10/C:0/B:+10/A:+20/EX:+30）</div>
+    <div class="rule-ref"><strong style="color:var(--gold);">アーチャー特例</strong><br>アーチャーのみマスターと別エリアで活動可能（戦闘行為は困難）。</div>
+  `;
+}
+
+// =====================================================
+// MODAL
+// =====================================================
+function showModal(title,bodyHTML,btns){
+  document.getElementById('modal-title').textContent=title;
+  const bodyEl=document.getElementById('modal-body');
+  if(typeof bodyHTML==='string'&&bodyHTML.trim().startsWith('<')){
+    bodyEl.innerHTML=bodyHTML;
+  } else {
+    bodyEl.innerHTML=`<p style="color:var(--text2);margin-bottom:12px;line-height:1.8;font-family:'Crimson Text',serif;white-space:pre-wrap;">${bodyHTML||''}</p>`;
+  }
+  if(btns){
+    document.getElementById('modal-btns').innerHTML=btns.map(b=>`<button class="btn ${b.cls}" onclick="${b.fn}">${b.label}</button>`).join('');
+  } else {
+    document.getElementById('modal-btns').innerHTML='<button class="btn btn-gold" onclick="closeModal()">閉じる</button>';
+  }
+  document.getElementById('modal-overlay').style.display='flex';
+}
+function closeModal(){document.getElementById('modal-overlay').style.display='none';}
+
+// =====================================================
+// TABS
+// =====================================================
+function switchTab(name){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.getElementById(`panel-${name}`).classList.add('active');
+  const map={setup:0,battle:1,map:2,log:3,rules:4};
+  document.querySelectorAll('.tab')[map[name]].classList.add('active');
+  if(name==='log')updateFullLog();
+  if(name==='map')renderMap();
+  if(name==='rules')renderRules();
+}
+
+// =====================================================
+// BOOT
+// =====================================================
+G.pairs=Array.from({length:7},(_,i)=>({id:i,masterMP:9,maxMasterMP:9,_dice:null}));
+initSetup();
+</script>
+</body>
+</html>
